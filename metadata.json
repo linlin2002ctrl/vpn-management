@@ -1,0 +1,5 @@
+{
+  "name": "VPN Reseller Pro",
+  "description": "Mobile-first management tool for VPN resellers. Track servers, manage sales, and monitor profits connected to your Google Sheet.",
+  "requestFramePermissions": []
+}
