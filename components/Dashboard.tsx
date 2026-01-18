@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Settings, RefreshCw, AlertCircle, LogOut } from 'lucide-react';
+import { Settings, RefreshCw, AlertCircle } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { Server, PaymentMethod } from '../types';
 import { ServerCard } from './ServerCard';
 import { AddSaleSheet } from './AddSaleSheet';
+import { EditServerSheet } from './EditServerSheet';
 import { Button } from './Button';
 
 interface DashboardProps {
@@ -14,7 +15,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onChangeSettings }) => {
   const [servers, setServers] = useState<Server[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedServer, setSelectedServer] = useState<Server | null>(null);
+  
+  // Selection states
+  const [selectedServerForSale, setSelectedServerForSale] = useState<Server | null>(null);
+  const [selectedServerForEdit, setSelectedServerForEdit] = useState<Server | null>(null);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -33,28 +37,30 @@ export const Dashboard: React.FC<DashboardProps> = ({ onChangeSettings }) => {
     fetchData();
   }, [fetchData]);
 
-  const handleSaleSubmit = async (price: number, method: PaymentMethod) => {
-    if (!selectedServer) return;
+  // --- Sale Handlers ---
+
+  const handleSaleSubmit = async (totalPrice: number, quantity: number, method: PaymentMethod) => {
+    if (!selectedServerForSale) return;
     
     // Optimistic Update
     const updatedServers = servers.map(s => 
-      s.id === selectedServer.id 
-        ? { ...s, sold: s.sold + 1, totalRevenue: s.totalRevenue + price } 
+      s.id === selectedServerForSale.id 
+        ? { ...s, sold: s.sold + quantity, totalRevenue: s.totalRevenue + totalPrice } 
         : s
     );
     setServers(updatedServers);
-    setSelectedServer(null); // Close modal immediately
+    setSelectedServerForSale(null);
 
     try {
       const success = await apiService.addSale({
-        serverId: selectedServer.id,
-        price,
+        serverId: selectedServerForSale.id,
+        price: totalPrice,
+        quantity: quantity,
         paymentMethod: method,
         timestamp: Date.now()
       });
       
       if (!success) {
-        // Revert if failed (simple implementation: refetch)
         fetchData(); 
         alert("Failed to sync sale with backend.");
       }
@@ -65,13 +71,39 @@ export const Dashboard: React.FC<DashboardProps> = ({ onChangeSettings }) => {
   };
 
   const handleUpdateLimit = async (serverId: string, newLimit: number) => {
-    // Optimistic Update
     setServers(prev => prev.map(s => s.id === serverId ? { ...s, limit: newLimit } : s));
-
     try {
       await apiService.updateLimit(serverId, newLimit);
     } catch (e) {
       alert("Failed to update limit on server.");
+      fetchData();
+    }
+  };
+
+  // --- Edit/Delete Handlers ---
+
+  const handleEditSave = async (updatedServer: Server) => {
+    // Optimistic Update
+    setServers(prev => prev.map(s => s.id === updatedServer.id ? updatedServer : s));
+    setSelectedServerForEdit(null);
+
+    try {
+      await apiService.updateServer(updatedServer);
+    } catch (e) {
+      alert("Failed to update server.");
+      fetchData();
+    }
+  };
+
+  const handleDeleteServer = async (serverId: string) => {
+    // Optimistic Update
+    setServers(prev => prev.filter(s => s.id !== serverId));
+    setSelectedServerForEdit(null);
+
+    try {
+      await apiService.deleteServer(serverId);
+    } catch (e) {
+      alert("Failed to delete server.");
       fetchData();
     }
   };
@@ -122,8 +154,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onChangeSettings }) => {
               <ServerCard 
                 key={server.id} 
                 server={server} 
-                onTap={() => setSelectedServer(server)}
+                onTap={() => setSelectedServerForSale(server)}
                 onUpdateLimit={handleUpdateLimit}
+                onEdit={(s) => setSelectedServerForEdit(s)}
               />
             ))}
             
@@ -133,12 +166,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ onChangeSettings }) => {
       </main>
 
       {/* Sale Sheet Modal */}
-      {selectedServer && (
+      {selectedServerForSale && (
         <AddSaleSheet 
-          server={selectedServer}
-          isOpen={!!selectedServer}
-          onClose={() => setSelectedServer(null)}
+          server={selectedServerForSale}
+          isOpen={!!selectedServerForSale}
+          onClose={() => setSelectedServerForSale(null)}
           onSubmit={handleSaleSubmit}
+        />
+      )}
+
+      {/* Edit Server Sheet Modal */}
+      {selectedServerForEdit && (
+        <EditServerSheet
+            server={selectedServerForEdit}
+            isOpen={!!selectedServerForEdit}
+            onClose={() => setSelectedServerForEdit(null)}
+            onSave={handleEditSave}
+            onDelete={handleDeleteServer}
         />
       )}
     </div>

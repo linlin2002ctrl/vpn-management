@@ -15,11 +15,6 @@ class ApiService {
   private async request<T>(action: string, payload: any = {}): Promise<T> {
     if (!this.url) throw new Error("API URL not configured");
 
-    // Google Apps Script usually expects POST for actions to avoid caching issues,
-    // or GET with query params. We'll use POST with 'no-cors' workaround logic implies
-    // we need to send data as text/plain to avoid preflight if the GAS isn't set up perfectly.
-    // However, for a standard GAS Web App returning JSON:
-    
     try {
       const response = await fetch(this.url, {
         method: 'POST',
@@ -34,8 +29,6 @@ class ApiService {
       return data;
     } catch (error) {
       console.warn("API Request Failed. Using Mock Data for demo.", error);
-      
-      // FALLBACK MOCK LOGIC for demonstration if the user enters a dummy URL
       return this.mockResponse(action, payload) as unknown as T;
     }
   }
@@ -44,20 +37,18 @@ class ApiService {
   private mockResponse(action: string, payload: any): Promise<any> {
     return new Promise((resolve) => {
       setTimeout(() => {
+        const stored = localStorage.getItem('mock_servers');
+        let servers: Server[] = stored ? JSON.parse(stored) : [...MOCK_SERVERS];
+
         if (action === 'getServers') {
-           // Retrieve from local storage if available to persist mock changes
-           const stored = localStorage.getItem('mock_servers');
-           const servers = stored ? JSON.parse(stored) : MOCK_SERVERS;
            resolve({ success: true, data: servers });
-        } else if (action === 'addSale') {
-            const stored = localStorage.getItem('mock_servers');
-            let servers: Server[] = stored ? JSON.parse(stored) : [...MOCK_SERVERS];
-            
+        } 
+        else if (action === 'addSale') {
             servers = servers.map(s => {
                 if (s.id === payload.serverId) {
                     return {
                         ...s,
-                        sold: s.sold + 1,
+                        sold: s.sold + (payload.quantity || 1),
                         totalRevenue: s.totalRevenue + payload.price
                     };
                 }
@@ -65,9 +56,8 @@ class ApiService {
             });
             localStorage.setItem('mock_servers', JSON.stringify(servers));
             resolve({ success: true });
-        } else if (action === 'updateLimit') {
-            const stored = localStorage.getItem('mock_servers');
-            let servers: Server[] = stored ? JSON.parse(stored) : [...MOCK_SERVERS];
+        } 
+        else if (action === 'updateLimit') {
             servers = servers.map(s => {
                 if (s.id === payload.serverId) {
                     return { ...s, limit: payload.limit };
@@ -76,7 +66,23 @@ class ApiService {
             });
             localStorage.setItem('mock_servers', JSON.stringify(servers));
             resolve({ success: true });
-        } else {
+        } 
+        else if (action === 'updateServer') {
+            servers = servers.map(s => {
+                if (s.id === payload.server.id) {
+                    return { ...s, ...payload.server }; // Update fields including 'sold'
+                }
+                return s;
+            });
+            localStorage.setItem('mock_servers', JSON.stringify(servers));
+            resolve({ success: true });
+        }
+        else if (action === 'deleteServer') {
+            servers = servers.filter(s => s.id !== payload.serverId);
+            localStorage.setItem('mock_servers', JSON.stringify(servers));
+            resolve({ success: true });
+        }
+        else {
             resolve({ success: false, message: 'Unknown action' });
         }
       }, 800);
@@ -98,6 +104,16 @@ class ApiService {
 
   async updateLimit(serverId: string, newLimit: number): Promise<boolean> {
     const res = await this.request<ApiResponse<null>>('updateLimit', { serverId, limit: newLimit });
+    return res.success;
+  }
+
+  async updateServer(server: Server): Promise<boolean> {
+    const res = await this.request<ApiResponse<null>>('updateServer', { server });
+    return res.success;
+  }
+
+  async deleteServer(serverId: string): Promise<boolean> {
+    const res = await this.request<ApiResponse<null>>('deleteServer', { serverId });
     return res.success;
   }
 }

@@ -9,27 +9,34 @@ interface AddSaleSheetProps {
   server: Server;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (price: number, method: PaymentMethod) => Promise<void>;
+  onSubmit: (totalPrice: number, quantity: number, method: PaymentMethod) => Promise<void>;
 }
 
 export const AddSaleSheet: React.FC<AddSaleSheetProps> = ({ server, isOpen, onClose, onSubmit }) => {
-  const [price, setPrice] = useState<string>('');
+  const [quantity, setQuantity] = useState<string>('1');
+  const [unitPrice, setUnitPrice] = useState<string>('');
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      setPrice(server.defaultPrice.toString());
+      setUnitPrice(server.defaultPrice.toString());
+      setQuantity('1');
       setMethod(null);
     }
   }, [isOpen, server]);
 
   if (!isOpen) return null;
 
+  // Calculate Total
+  const qtyNum = parseInt(quantity) || 0;
+  const priceNum = parseInt(unitPrice) || 0;
+  const totalAmount = qtyNum * priceNum;
+
   const handleSubmit = async () => {
-    if (!method || !price) return;
+    if (!method || totalAmount <= 0) return;
     setIsSubmitting(true);
-    await onSubmit(parseInt(price), method);
+    await onSubmit(totalAmount, qtyNum, method);
     setIsSubmitting(false);
   };
 
@@ -54,14 +61,35 @@ export const AddSaleSheet: React.FC<AddSaleSheetProps> = ({ server, isOpen, onCl
         </div>
 
         <div className="space-y-6">
-          {/* Price Input */}
-          <Input 
-            label="Sale Price"
-            type="number"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="text-2xl font-bold"
-          />
+          <div className="flex gap-4">
+            <div className="w-1/3">
+                <Input 
+                    label="Qty"
+                    type="number"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="text-center font-bold"
+                />
+            </div>
+            <div className="w-2/3">
+                <Input 
+                    label="Unit Price"
+                    type="number"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    className="font-bold"
+                />
+            </div>
+          </div>
+
+          <div className="bg-zinc-800/50 p-4 rounded-xl flex justify-between items-center border border-zinc-800">
+            <span className="text-zinc-400 text-sm font-medium uppercase tracking-wider">Total Amount</span>
+            <span className="text-2xl font-bold text-white">{totalAmount.toLocaleString()} <span className="text-sm font-normal text-zinc-500">MMK</span></span>
+          </div>
 
           {/* Payment Methods */}
           <div>
@@ -92,11 +120,11 @@ export const AddSaleSheet: React.FC<AddSaleSheetProps> = ({ server, isOpen, onCl
           {/* Submit Action */}
           <Button 
             className="w-full h-14 text-lg mt-4" 
-            disabled={!method || !price}
+            disabled={!method || totalAmount <= 0}
             isLoading={isSubmitting}
             onClick={handleSubmit}
           >
-            Confirm Sale
+            Confirm Sale ({qtyNum} Keys)
           </Button>
         </div>
       </div>

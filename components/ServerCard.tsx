@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Server } from '../types';
-import { Settings, TrendingUp, Users } from 'lucide-react';
+import { TrendingUp, Users, Pencil } from 'lucide-react';
 
 interface ServerCardProps {
   server: Server;
   onTap: () => void;
   onUpdateLimit: (id: string, newLimit: number) => void;
+  onEdit: (server: Server) => void;
 }
 
-export const ServerCard: React.FC<ServerCardProps> = ({ server, onTap, onUpdateLimit }) => {
+export const ServerCard: React.FC<ServerCardProps> = ({ server, onTap, onUpdateLimit, onEdit }) => {
   const [isEditingLimit, setIsEditingLimit] = useState(false);
   const [tempLimit, setTempLimit] = useState(server.limit.toString());
 
@@ -34,22 +35,32 @@ export const ServerCard: React.FC<ServerCardProps> = ({ server, onTap, onUpdateL
       onClick={!isEditingLimit ? onTap : undefined}
     >
       <div className="flex justify-between items-start mb-4">
-        <div>
+        <div className="flex-1 pr-2">
           <div className="flex items-center gap-2 mb-1">
              <span className="text-xs font-bold bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded uppercase tracking-wider">
                {server.countryCode}
              </span>
-             <h3 className="text-lg font-bold text-white leading-none">{server.name}</h3>
+             <h3 className="text-lg font-bold text-white leading-none truncate">{server.name}</h3>
           </div>
           <p className="text-xs text-zinc-500">Cost: {server.cost.toLocaleString()} MMK</p>
         </div>
         
-        <div className="text-right">
-          <div className={`flex items-center gap-1 text-sm font-bold ${isProfitable ? 'text-emerald-400' : 'text-zinc-400'}`}>
-            <TrendingUp size={14} />
-            <span>{netProfit > 0 ? '+' : ''}{netProfit.toLocaleString()}</span>
-          </div>
-          <p className="text-[10px] text-zinc-600 uppercase tracking-wide">Net Profit</p>
+        <div className="flex flex-col items-end gap-1">
+            {/* Edit Button */}
+            <button 
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(server);
+                }}
+                className="p-1.5 text-zinc-500 hover:text-white bg-zinc-800/50 hover:bg-zinc-800 rounded-lg transition-colors mb-1"
+            >
+                <Pencil size={14} />
+            </button>
+
+            <div className={`flex items-center gap-1 text-sm font-bold ${isProfitable ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                <TrendingUp size={14} />
+                <span>{netProfit > 0 ? '+' : ''}{netProfit.toLocaleString()}</span>
+            </div>
         </div>
       </div>
 

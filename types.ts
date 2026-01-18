@@ -1,3 +1,4 @@
+
 export type PaymentMethod = 'Kpay' | 'Wave' | 'Cash';
 
 export interface Server {
@@ -13,7 +14,8 @@ export interface Server {
 
 export interface SalePayload {
   serverId: string;
-  price: number;
+  price: number; // Total price (Unit Price * Quantity)
+  quantity: number;
   paymentMethod: PaymentMethod;
   timestamp: number;
 }
